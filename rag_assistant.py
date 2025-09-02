@@ -31,7 +31,6 @@ class RAGPDFAssistant:
             str: Combined text extracted from all pages in the PDF.
         """
         doc = fitz.open(stream=uploaded_file.read(), filetype="pdf")
-        # print("pagewise text", "\n".join([page.get_text() for page in doc if page.get_text()]))
         return "\n".join([page.get_text() for page in doc if page.get_text()])
 
     def split_text(self, text: str, max_length: int = 300) -> List[str]:
@@ -49,7 +48,6 @@ class RAGPDFAssistant:
         chunks, chunk = [], ""
 
         for sentence in sentences:
-            # print("sentence>>>>>", sentence)
             if len(chunk) + len(sentence) <= max_length:
                 chunk += sentence + ". "
             else:
@@ -75,7 +73,6 @@ class RAGPDFAssistant:
             input=text,
             dimensions=1536
         )
-        # print("returned embaddings from openAI>>>", response.data[0].embedding)
         return response.data[0].embedding
 
     def save_chunks(self, chunks: List[str], filename: str = "chunks.json") -> None:
@@ -119,15 +116,11 @@ class RAGPDFAssistant:
         if os.path.exists(index_file) and os.path.exists(chunk_file):
             index = faiss.read_index(index_file)
             chunks = self.load_chunks(chunk_file)
-            print("Index in faiss>>>>>", index)
             return index, chunks
 
         index = faiss.IndexFlatL2(1536)
         embeddings = [self.get_embedding(chunk) for chunk in chunks]
-        print("embeddings>>>>>", len(embeddings))
         index.add(np.array(embeddings).astype("float32"))
-        # print('index>>>>>>>>>>>>', index)
-        # print('chunks>>>>>>>>>>>>>>', chunks)
         # Save index and chunks
         faiss.write_index(index, index_file)
         self.save_chunks(chunks, chunk_file)
@@ -149,9 +142,6 @@ class RAGPDFAssistant:
         """
         query_emb = np.array([self.get_embedding(query)]).astype("float32")
         distances, indices = index.search(query_emb, top_k)
-        print('distances>>>>>>>>>>>>', distances)
-        print('indices>>>>>>>>>>>>>>', indices)
-        print('return chunks', [chunks[i] for i in indices[0]])
         return [chunks[i] for i in indices[0]]
 
     def build_contextual_query(self, current_query: str, history: List[dict], max_turns: int = 3) -> str:
@@ -257,8 +247,6 @@ class RAGPDFAssistant:
                 if os.path.exists("chunks.json"): os.remove("chunks.json")
 
             index, stored_chunks = self.build_faiss_index(chunks)
-            # print('index>>>>>>>>>>>>', index)
-            # print('stored_chunks>>>>>>>>>>>>>>', stored_chunks)
             # Export to Word
             if st.button("Export chunks to Word"):
                 word_path = self.export_chunks_to_word(stored_chunks)
@@ -291,13 +279,14 @@ class RAGPDFAssistant:
                 # Non-RAG answer (no context)
                 nonrag_answer = self.ask_gpt(query, context="")
 
+                st.markdown("#### Retrieved Context:")
+                st.code(rag_context, language="text")
+
                 # Show answers side-by-side
                 col1, col2 = st.columns(2)
-                
+
                 with col1:
                     st.markdown("### 🔍 With RAG")
-                    st.markdown("#### Retrieved Context:")
-                    st.code(rag_context, language="text")
                     st.markdown("#### Answer:")
                     st.write(rag_answer)
                 
