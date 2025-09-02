@@ -1,0 +1,7 @@
+.env
+faiss.index
+chunks.json
+pdf_chunks.docx
+token_log.txt
+
+/sample pdfs
